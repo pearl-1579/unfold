@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+/// A guest is a real row with no email. Signing up later fills it in, so nothing is lost.
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  passwordHash String?
+  name         String?
+  createdAt    DateTime @default(now())
+  consultantAccess Boolean?
+  reduceMotion Boolean  @default(false)
+
+  sessions        Session[]
+  profile         UserProfile?
+  priorities      CareerPriority[]
+  assessments     Assessment[]
+  saved           SavedCareer[]
+  roadmaps        CareerRoadmap[]
+  conversations   Conversation[]
+  recommendations CareerRecommendation[]
+  history         AssessmentHistory[]
+}
+
+/// Only a hash of the cookie is stored, so a leaked table cannot be used to sign in.
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([userId])
+}
+
+model UserProfile {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Facts the person stated outside the assessment. These win over assessment answers.
+  facts     Json     @default("{}")
+  /// Evidence from conversations and corrections: [{ dim, value, weight, source, ref, quote }]
+  evidence  Json     @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+model CareerPriority {
+  userId   String
+  priority String
+  value    Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, priority])
+}
+
+model AssessmentQuestion {
+  id        String  @id
+  kind      String
+  title     String
+  core      Int?
+  content   Json
+  active    Boolean @default(true)
+  responses AssessmentResponse[]
+}
+
+enum AssessmentStatus {
+  ACTIVE
+  DONE
+}
+model Assessment {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      AssessmentStatus @default(ACTIVE)
+  startedAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  completedAt DateTime?
+  responses   AssessmentResponse[]
+  recommendations CareerRecommendation[]
+  history     AssessmentHistory?
+  @@index([userId, startedAt])
+}
+model AssessmentResponse {
+  assessmentId String
+  questionId   String
+  position     Int
+  optionIds    String[]
+  facts        Json?
+  text         String?
+  heard        Json?
+  skipped      Boolean  @default(false)
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  question     AssessmentQuestion @relation(fields: [questionId], references: [id])
+  @@id([assessmentId, questionId])
+}
+model AssessmentHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessmentId String   @unique
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answered     Int
+  clarity      Float
+  country      String?
+  completedAt  DateTime @default(now())
+  @@index([userId, completedAt])
+}
+
+model Career {
+  slug     String  @id
+  title    String
+  industry String
+  summary  String
+  emerging Boolean @default(false)
+  /// Full typed record, see src/core/types.ts
+  content  Json
+  updatedAt DateTime @updatedAt
+  skills   CareerSkill[]
+  recommendations CareerRecommendation[]
+  saved    SavedCareer[]
+  roadmaps CareerRoadmap[]
+  @@index([industry])
+}
+model CareerSkill {
+  careerSlug String
+  skillId    String
+  name       String
+  level      Int
+  career     Career @relation(fields: [careerSlug], references: [slug], onDelete: Cascade)
+  @@id([careerSlug, skillId])
+  @@index([skillId])
+}
+model CareerRecommendation {
+  id           String   @id @default(cuid())
+  userId       String
+  assessmentId String
+  careerSlug   String
+  position     Int
+  score        Int
+  low          Int
+  high         Int
+  badges       String[]
+  /// Component scores and weights at the time, so an old result can always be explained
+  parts        Json
+  createdAt    DateTime @default(now())
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  career     Career     @relation(fields: [careerSlug], references: [slug], onDelete: Cascade)
+  @@unique([assessmentId, careerSlug])
+  @@index([userId])
+}
+
+model SavedCareer {
+  userId     String
+  careerSlug String
+  createdAt  DateTime @default(now())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career Career @relation(fields: [careerSlug], references: [slug], onDelete: Cascade)
+  @@id([userId, careerSlug])
+}
+
+model CareerRoadmap {
+  id         String   @id @default(cuid())
+  userId     String
+  careerSlug String
+  months     Int
+  /// Plan summary without milestones
+  content    Json
+  createdAt  DateTime @default(now())
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career     Career @relation(fields: [careerSlug], references: [slug], onDelete: Cascade)
+  milestones RoadmapMilestone[]
+  @@index([userId, createdAt])
+}
+model RoadmapMilestone {
+  roadmapId String
+  key       String
+  position  Int
+  month     Int
+  phase     String
+  type      String
+  title     String
+  detail    String
+  hours     Int
+  resources Json
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+  roadmap   CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  @@id([roadmapId, key])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  title     String
+  context   Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  ConversationMessage[]
+  @@index([userId, updatedAt])
+}
+model ConversationMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  /// { mode, suggestions, proposals, heard, notice }
+  meta           Json     @default("{}")
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  @@index([conversationId, createdAt])
+}
+
+/// Fixed-window counters. In Postgres so limits hold across several server instances.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}

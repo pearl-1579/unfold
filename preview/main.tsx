@@ -1,0 +1,22 @@
+import { createRoot } from "react-dom/client";
+import { Shell } from "@/components/shell";
+import { Empty, LinkBtn, Page } from "@/components/ui";
+import { AppProvider } from "@/lib/app";
+import { Dashboard, HistoryScreen, Profile, Saved, Settings } from "@/screens/account";
+import { AiOutlookScreen } from "@/screens/ai";
+import { Assessment } from "@/screens/assessment";
+import { Auth } from "@/screens/auth";
+import { CareerDetail } from "@/screens/career";
+import { Careers } from "@/screens/careers";
+import { Compare } from "@/screens/compare";
+import { Dna } from "@/screens/dna";
+import { Landing } from "@/screens/landing";
+import { Onboarding } from "@/screens/onboarding";
+import { Results } from "@/screens/results";
+import { RoadmapScreen } from "@/screens/roadmap";
+import { Simulator } from "@/screens/simulator";
+import { Consultant, Talk } from "@/screens/talk";
+import { usePathname } from "./router";
+const R: Record<string, () => React.ReactNode> = { "/": Landing, "/onboarding": Onboarding, "/assessment": Assessment, "/results": Results, "/dna": Dna, "/careers": Careers, "/compare": Compare, "/ai-outlook": AiOutlookScreen, "/roadmap": RoadmapScreen, "/simulator": Simulator, "/conversation": Talk, "/consultant": Consultant, "/saved": Saved, "/dashboard": Dashboard, "/history": HistoryScreen, "/profile": Profile, "/settings": Settings, "/login": () => <Auth mode="login" />, "/signup": () => <Auth mode="signup" /> };
+function View() { const p = usePathname(); if (p.startsWith("/careers/")) return <CareerDetail key={p} />; const S = R[p]; return S ? <S key={p} /> : <Page title="That page is not here"><Empty title="Let's get you back" action={<LinkBtn href="/">Go to the start</LinkBtn>}>The address may have a typo.</Empty></Page>; }
+createRoot(document.getElementById("root")!).render(<AppProvider><Shell><View /></Shell></AppProvider>);

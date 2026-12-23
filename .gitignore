@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+src/generated
+preview/dist
+*.tsbuildinfo
+next-env.d.ts
+test-results

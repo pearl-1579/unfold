@@ -1,0 +1,25 @@
+"use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { Plus, SlidersHorizontal, X } from "lucide-react";
+import { Priorities } from "@/components/priorities";
+import { Btn, Dialog, Gate, Page, ScoreRing } from "@/components/ui";
+import { compareCareers, verdict } from "@/core/compare";
+import { inline } from "@/core/profile";
+import { useApp } from "@/lib/app";
+/* Validated for colour-blind separation on this background, and always paired with a name. */
+const INK = ["#8B6CFF", "#1F9DB0", "#C4703F"];
+export function Compare() {
+  const { bySlug, careers, matchOf, profile, recs, state, ready } = useApp(); const params = useSearchParams(); const [slugs, setSlugs] = useState<string[] | null>(null), [tune, setTune] = useState(false);
+  const chosen = useMemo(() => { const base = slugs ?? [params.get("a"), params.get("b"), params.get("c")].filter((x): x is string => !!x && bySlug.has(x)); if (slugs || base.length >= 2) return base.slice(0, 3); const fill = [...recs.map((r) => r.match.slug), ...state.saved, "ux-designer", "data-analyst"].filter((s) => !base.includes(s) && bySlug.has(s)); return [...base, ...fill].slice(0, 2); }, [slugs, params, bySlug, recs, state.saved]);
+  const items = chosen.map((s) => ({ c: bySlug.get(s)!, m: matchOf(s)! })).filter((x) => x.c && x.m); const rows = ready && items.length ? compareCareers(profile, items) : []; const change = (i: number, v: string) => { const n = [...chosen]; n[i] = v; setSlugs([...new Set(n)]); };
+  return <Gate><Page title="Compare careers" lead="Rows are ordered by what you care about most. Change your priorities and both the order and the scores follow." aside={<Btn kind="ghost" onClick={() => setTune(true)}><SlidersHorizontal size={18} />Priorities</Btn>}>
+    <div className="grid gap-3 md:grid-cols-3">{chosen.map((s, i) => <div key={s} className="plane p-4 pr-8" style={{ "--fc": INK[i] } as React.CSSProperties}><div className="flex items-center gap-3.5">{items[i] && <ScoreRing m={items[i].m} size={66} />}<div className="flex-1"><label htmlFor={`c${i}`} className="mb-1 flex items-center gap-2 text-[14px] text-mute"><span className="h-2.5 w-2.5 rotate-45 rounded-[2px]" style={{ background: INK[i] }} />Career {i + 1}</label><select id={`c${i}`} className="field !min-h-[46px] !py-1.5" value={s} onChange={(e) => change(i, e.target.value)}>{careers.slice().sort((a, b) => a.title.localeCompare(b.title)).map((c) => <option key={c.slug} value={c.slug} disabled={chosen.includes(c.slug) && c.slug !== s}>{c.title}</option>)}</select></div>{chosen.length > 2 && <button type="button" aria-label="Remove" onClick={() => setSlugs(chosen.filter((x) => x !== s))} className="grid h-11 w-9 place-items-center border-0 bg-transparent"><X size={18} /></button>}</div></div>)}
+      {chosen.length < 3 && <button type="button" onClick={() => setSlugs([...chosen, (recs.map((r) => r.match.slug).find((s) => !chosen.includes(s)) ?? careers.find((c) => !chosen.includes(c.slug))!.slug)])} className="flex min-h-[98px] items-center justify-center gap-2 rounded-lg border-0 bg-transparent font-semibold text-lav shadow-[inset_0_0_0_1px_#c9beff33] hover:bg-white/5"><Plus size={19} />Add a third</button>}</div>
+    <p className="mt-9 max-w-4xl font-display text-[23px] font-semibold leading-snug md:text-[30px]" aria-live="polite">{items.length > 1 && verdict(profile, items, rows)}</p>
+    <div className="mt-8" role="table" aria-label="Comparison">{rows.map((r) => <div key={r.id} role="row" className={`grid gap-x-8 gap-y-3 py-5 shadow-[0_1px_0_#c9beff1f] md:grid-cols-[200px_1fr] ${r.matters < 45 ? "opacity-75" : ""}`}><div role="rowheader"><span className="font-display text-[17px] font-semibold">{r.label}</span><span className="block text-[13.5px] text-mute">{r.id !== "fit" && r.matters >= 70 ? "Matters to you. " : ""}{r.basis === "source" ? "Published figures" : r.basis === "yours" ? "From your profile" : "Our judgement"}</span></div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>{r.values.map((v, i) => <div key={i} role="cell" className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-5 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"><div className="h-2.5 rounded-sm bg-[#1b2049]" aria-hidden><div className="h-full rounded-sm transition-[width] duration-700" style={{ width: `${Math.max(3, (v.bar ?? 0) * 100)}%`, background: INK[i] }} /></div><span className={`text-[15px] leading-snug ${r.best.includes(i) ? "font-bold" : "text-[#cfcde4]"}`}><span className="text-mute">{items[i].c.title}: </span>{v.text}{r.best.includes(i) && <span className="ml-2 text-[13.5px] text-good">better</span>}</span></div>)}</div></div>)}</div>
+    <div className="mt-10 flex flex-wrap gap-3">{items.map((x) => <Link key={x.c.slug} href={`/careers/${x.c.slug}`} className="btn btn-ghost">Open {inline(x.c.title)}</Link>)}</div>
+    <Dialog open={tune} onClose={() => setTune(false)} title="What matters to you"><Priorities /><Btn className="mt-6 w-full" onClick={() => setTune(false)}>Back to the comparison</Btn></Dialog></Page></Gate>;
+}

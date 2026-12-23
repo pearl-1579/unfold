@@ -1,0 +1,10 @@
+import { z } from "zod";
+import { patchSchema } from "@/core/ai-contract";
+import { ABILITIES, DIRECTIONS, FRICTIONS, STYLES } from "@/core/types";
+import { SKILL_BY_ID } from "@/data/skills";
+import { route } from "@/server/http";
+import { changeProfile, forgetHeard, stateFor } from "@/server/service";
+const DIMS = new Set([...DIRECTIONS.map((d) => `dir.${d}`), ...ABILITIES.map((d) => `abl.${d}`), ...STYLES.map((d) => `sty.${d}`), ...FRICTIONS.map((d) => `avo.${d}`)]);
+const dim = z.string().refine((d) => DIMS.has(d), "Unknown part of the profile");
+const body = z.object({ patch: patchSchema.optional(), correction: z.object({ dim, value: z.number().min(0).max(1).nullable() }).optional(), replaceSkills: z.array(z.string()).max(70).transform((s) => s.filter((x) => SKILL_BY_ID[x])).optional(), forget: z.object({ dim, quote: z.string().max(400) }).optional() });
+export const PATCH = route({ body, limit: ["profile", 240, 600] }, async ({ user, body: { forget, ...change } }) => { if (forget) await forgetHeard(user.id, forget.dim, forget.quote); else await changeProfile(user.id, change); return stateFor(user); });
