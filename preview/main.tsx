@@ -17,6 +17,10 @@ import { RoadmapScreen } from "@/screens/roadmap";
 import { Simulator } from "@/screens/simulator";
 import { Consultant, Talk } from "@/screens/talk";
 import { usePathname } from "./router";
+import { countVisit, NOTICE, Visitors } from "./visitors";
 const R: Record<string, () => React.ReactNode> = { "/": Landing, "/onboarding": Onboarding, "/assessment": Assessment, "/results": Results, "/dna": Dna, "/careers": Careers, "/compare": Compare, "/ai-outlook": AiOutlookScreen, "/roadmap": RoadmapScreen, "/simulator": Simulator, "/conversation": Talk, "/consultant": Consultant, "/saved": Saved, "/dashboard": Dashboard, "/history": HistoryScreen, "/profile": Profile, "/settings": Settings, "/login": () => <Auth mode="login" />, "/signup": () => <Auth mode="signup" /> };
-function View() { const p = usePathname(); if (p.startsWith("/careers/")) return <CareerDetail key={p} />; const S = R[p]; return S ? <S key={p} /> : <Page title="That page is not here"><Empty title="Let's get you back" action={<LinkBtn href="/">Go to the start</LinkBtn>}>The address may have a typo.</Empty></Page>; }
-createRoot(document.getElementById("root")!).render(<AppProvider><Shell><View /></Shell></AppProvider>);
+function View() { const p = usePathname(); if (p.startsWith("/careers/")) return <CareerDetail key={p} />; const S = R[p]; return S ? <><S key={p} />{(p === "/" || p === "/settings") && <p className="wrap m-0 pb-10 text-[15px] text-mute">{NOTICE}</p>}</> : <Page title="That page is not here"><Empty title="Let's get you back" action={<LinkBtn href="/">Go to the start</LinkBtn>}>The address may have a typo.</Empty></Page>; }
+const stats = location.hash === "#visitors";
+addEventListener("hashchange", () => { if (location.hash === "#visitors") location.reload(); });
+createRoot(document.getElementById("root")!).render(stats ? <Visitors /> : <AppProvider><Shell><View /></Shell></AppProvider>);
+if (!stats) countVisit();
